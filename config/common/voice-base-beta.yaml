@@ -1413,10 +1413,13 @@ respeaker_lite:
           id: led_respeaker_onboard
 
 external_components:
+  # i2s_audio of ESPHome 2026.12 with the 48 kHz -> 16 kHz microphone patch (see components/i2s_audio/README.md).
+  # Replaces formatBCE/esphome@respeaker_microphone, which does not compile with ESPHome 2026.12.
   - source:
       type: git
-      url: https://github.com/formatBCE/esphome
-      ref: respeaker_microphone
+      url: https://github.com/Pimmeke1989/Voice-Satellite
+      ref: main
+      path: components
     components:
       - i2s_audio
     refresh: 0s
