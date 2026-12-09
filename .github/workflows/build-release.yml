@@ -20,9 +20,34 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Select Build (Beta or Production)
+        # Pre-release = beta: voice-factory-beta.yaml + voice-base-beta.yaml, eigen ESPHome-versie
+        run: |
+          if [ "${{ github.event.release.prerelease }}" = "true" ]; then
+            echo "FACTORY_YAML=config/voice-factory-beta.yaml" >> $GITHUB_ENV
+            echo "BASE_YAML=config/common/voice-base-beta.yaml" >> $GITHUB_ENV
+            echo "ESPHOME_VERSION=2026.12.0b2" >> $GITHUB_ENV
+            echo "BUILD TYPE: Beta"
+          else
+            echo "FACTORY_YAML=config/voice-factory.yaml" >> $GITHUB_ENV
+            echo "BASE_YAML=config/common/voice-base.yaml" >> $GITHUB_ENV
+            echo "ESPHOME_VERSION=2026.9.0" >> $GITHUB_ENV
+            echo "BUILD TYPE: Production"
+          fi
+
+      - name: Check Version Matches Tag
+        # Home Assistant vergelijkt de versie in de firmware met die in het manifest (= de tag).
+        # Verschillen ze, dan blijft er altijd een update klaarstaan.
+        run: |
+          YAML_VERSION=$(grep -m1 -E '^\s+version:' "$BASE_YAML" | awk '{ print $2 }' | tr -d '"')
+          if [ "$YAML_VERSION" != "${{ github.ref_name }}" ]; then
+            echo "ERROR: version in $BASE_YAML is '$YAML_VERSION', maar de release-tag is '${{ github.ref_name }}'"
+            exit 1
+          fi
+          echo "Versie $YAML_VERSION komt overeen met de tag."
+
       - name: Install ESPHome
-        # Versie vastgezet op .4 om compatibiliteit met de externe componenten te garanderen
-        run: pip install esphome==2026.9.0
+        run: pip install esphome==$ESPHOME_VERSION
 
       - name: Create Dummy Secrets
         run: |
@@ -34,7 +59,7 @@ jobs:
 
       - name: Build Firmware
         # '|| true' is verwijderd: als de compile faalt, stopt de actie direct
-        run: esphome compile config/voice-factory.yaml
+        run: esphome compile $FACTORY_YAML
 
       - name: Find and Prepare Files
         run: |

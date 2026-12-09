@@ -1,0 +1,72 @@
+# BETA factory config for the LumiTone S1.
+# The GitHub workflow builds this file for pre-releases. Production builds use voice-factory.yaml.
+packages:
+  remote_package:
+    url: https://github.com/Pimmeke1989/Voice-Satellite
+    ref: main
+    files:
+      - config/common/voice-base-beta.yaml
+    refresh: 300s
+
+ota:
+  - platform: http_request
+    id: ota_http_request
+
+http_request:
+  buffer_size_rx: 8192
+  buffer_size_tx: 8192
+
+update:
+  - platform: http_request
+    name: Firmware Update
+    id: update_http_request
+    update_interval: 10min
+    source: https://raw.githubusercontent.com/Pimmeke1989/Voice-Satellite/refs/heads/main/ota/manifest-beta.json
+
+dashboard_import:
+  package_import_url: github://Pimmeke1989/Voice-Satellite/config/common/voice-base-beta.yaml@main
+
+wifi:
+  ap:
+    ssid: "LumiTone S1"
+  on_connect:
+    - delay: 5s
+    - script.execute: control_leds
+
+captive_portal:
+
+improv_serial:
+
+switch:
+  # Same switch as in the production firmware. On a beta firmware it defaults to on.
+  # Turn it off to go back: the update entity then offers the production firmware.
+  - platform: template
+    id: beta_firmware
+    name: Beta firmware
+    icon: "mdi:test-tube"
+    disabled_by_default: true
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    on_turn_on:
+      - logger.log: "OTA updates set to use Beta firmware"
+      - lambda: id(update_http_request).set_source_url("https://raw.githubusercontent.com/Pimmeke1989/Voice-Satellite/refs/heads/main/ota/manifest-beta.json");
+      - component.update: update_http_request
+    on_turn_off:
+      - logger.log: "OTA updates set to use Production firmware"
+      - lambda: id(update_http_request).set_source_url("https://raw.githubusercontent.com/Pimmeke1989/Voice-Satellite/refs/heads/main/ota/manifest.json");
+      - component.update: update_http_request
+
+button:
+  # Home Assistant only shows "Update" for a newer version. Going back from beta to an older
+  # production version needs this button: it installs whatever the selected manifest offers.
+  - platform: template
+    id: install_selected_firmware
+    name: Install selected firmware
+    icon: "mdi:backup-restore"
+    entity_category: config
+    disabled_by_default: true
+    on_press:
+      - update.perform:
+          id: update_http_request
+          force_update: true
