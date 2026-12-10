@@ -23,6 +23,8 @@ substitutions:
   voice_assist_error_phase_id: '11'
   # Change this to true in case you ahve a hidden SSID at home.
   hidden_ssid: "false"
+  # Release of formatBCE/Respeaker-ESPHome-integration: the respeaker_lite and decimator components and the XMOS firmware.
+  respeaker_lite_ref: "2026.12.4"
   # Substitutions for audio files
   mute_switch_on_sound_file: https://github.com/esphome/home-assistant-voice-pe/raw/dev/sounds/mute_switch_on.flac
   mute_switch_off_sound_file: https://github.com/esphome/home-assistant-voice-pe/raw/dev/sounds/mute_switch_off.flac
@@ -36,9 +38,9 @@ substitutions:
 esphome:
   project: 
     name: pimmeke1989.LumiTone S1
-    # Must match the GitHub release tag exactly. "b1" marks a pre-release of 2026.12.0,
+    # Must match the GitHub release tag exactly. "b2" marks a pre-release of 2026.12.0,
     # so the final 2026.12.0 counts as newer in Home Assistant.
-    version: 2026.12.0b1
+    version: 2026.12.0b2
   name: lumitone-s1
   friendly_name: LumiTone S1
   name_add_mac_suffix: true
@@ -1206,40 +1208,37 @@ script:
           id(current_time).publish_state(time_now.strftime("%H:%M"));
 
 i2s_audio:
-  - id: i2s_output
-    i2s_lrclk_pin: 
-      number: GPIO7
-      allow_other_uses: true
-    i2s_bclk_pin:  
-      number: GPIO8
-      allow_other_uses: true
-    i2s_mclk_pin:  
-      number: GPIO9
-      allow_other_uses: true
-
-  - id: i2s_input
-    i2s_lrclk_pin:  
-      number: GPIO7
-      allow_other_uses: true
-    i2s_bclk_pin:  
-      number: GPIO8
-      allow_other_uses: true
-    i2s_mclk_pin:  
-      number: GPIO9
-      allow_other_uses: true
+  # One full duplex bus: the microphones and the speaker share the clocks that
+  # the XMOS chip drives.
+  - id: i2s_bus
+    full_duplex: true
+    i2s_lrclk_pin: GPIO7
+    i2s_bclk_pin: GPIO8
+    i2s_mclk_pin: GPIO9
 
 microphone:
+  # The XMOS chip drives the I2S clocks at 48 kHz for the speaker and the
+  # microphones together, so the microphones run at 48 kHz too.
   - platform: i2s_audio
-    id: i2s_mics
+    id: i2s_mics_raw
     i2s_din_pin: GPIO44
     adc_type: external
     pdm: false
     sample_rate: 48000
     bits_per_sample: 32bit
     i2s_mode: secondary
-    i2s_audio_id: i2s_input
+    i2s_audio_id: i2s_bus
     channel: stereo
-      
+  # Voice assistant and wake word need 16 kHz. The decimator of formatBCE keeps
+  # 1 frame of 3, for both channels. The XMOS output has no content above 8 kHz,
+  # so no filter is needed.
+  - platform: decimator
+    id: i2s_mics
+    microphone:
+      microphone: i2s_mics_raw
+      channels: [0, 1]
+
+
 speaker:
   # Hardware speaker output
   - platform: i2s_audio
@@ -1248,7 +1247,7 @@ speaker:
     i2s_mode: secondary
     i2s_dout_pin: GPIO43
     bits_per_sample: 32bit
-    i2s_audio_id: i2s_output
+    i2s_audio_id: i2s_bus
     dac_type: external
     channel: stereo
     timeout: never
@@ -1378,7 +1377,7 @@ respeaker_lite:
     internal: false
     id: firmware_version
   firmware:
-    url: https://github.com/formatBCE/Respeaker-Lite-ESPHome-integration/raw/refs/heads/main/respeaker_lite_i2s_dfu_firmware_48k_v1.1.0.bin
+    url: https://github.com/formatBCE/Respeaker-ESPHome-integration/raw/${respeaker_lite_ref}/respeaker_lite_i2s_dfu_firmware_48k_v1.1.0.bin
     version: "1.1.0"
     md5: 9297155d1bf3eb21a9d4db52a89ea0c6
     on_begin:
@@ -1413,22 +1412,16 @@ respeaker_lite:
           id: led_respeaker_onboard
 
 external_components:
-  # i2s_audio of ESPHome 2026.12 with the 48 kHz -> 16 kHz microphone patch (see components/i2s_audio/README.md).
-  # Replaces formatBCE/esphome@respeaker_microphone, which does not compile with ESPHome 2026.12.
+  # respeaker_lite (XMOS control over I2C) and decimator (48 kHz -> 16 kHz microphone) of formatBCE.
+  # Pinned to a release, so a change on their main branch cannot break this build.
+  # i2s_audio is the stock component of ESPHome.
   - source:
       type: git
-      url: https://github.com/Pimmeke1989/Voice-Satellite
-      ref: main
-      path: components
+      url: https://github.com/formatBCE/Respeaker-ESPHome-integration
+      ref: ${respeaker_lite_ref}
     components:
-      - i2s_audio
-    refresh: 0s
-  - source:
-      type: git
-      url: https://github.com/formatBCE/Respeaker-Lite-ESPHome-integration
-      ref: main
-    components: 
       - respeaker_lite
+      - decimator
     refresh: 0s
 
 audio_dac:
