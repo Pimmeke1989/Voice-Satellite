@@ -1,16 +1,16 @@
 {
   "name": "LumiTone S1",
-  "version": "2026.12.0b1",
+  "version": "2026.12.0b2",
   "home_assistant_domain": "esphome",
   "new_install_prompt_erase": false,
   "builds": [
     {
       "chipFamily": "ESP32-S3",
       "ota": {
-        "md5": "52665c5d127dbc15f9562f514b9e1224",
-        "path": "https://github.com/Pimmeke1989/Voice-Satellite/releases/download/2026.12.0b1/lumitone-ota.bin",
-        "release_url": "https://github.com/Pimmeke1989/Voice-Satellite/releases/tag/2026.12.0b1",
-        "summary": "2026.12.0b1 - Next-generation voice (beta)"
+        "md5": "ecf0fe77fc39c47a9354f291969024cc",
+        "path": "https://github.com/Pimmeke1989/Voice-Satellite/releases/download/2026.12.0b2/lumitone-ota.bin",
+        "release_url": "https://github.com/Pimmeke1989/Voice-Satellite/releases/tag/2026.12.0b2",
+        "summary": "2026.12.0b2 - Next-generation voice (beta)"
       }
     }
   ]
